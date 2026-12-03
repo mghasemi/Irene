@@ -31,7 +31,7 @@ Irene deliberately builds on existing ecosystems rather than reinventing them: c
 
 # Software design
 
-**Semigroup-algebraic representation.** Irene does not model problems as plain polynomials $f(x_1,\dots,x_n)$ directly: the user declares a commutative semigroup (monomial exponents) and works inside its semigroup algebra, so expressions carry explicit support/exponent data that downstream routines consume as geometry rather than re-parsing. The algebra layer is built on a swappable symbolic engine — SymEngine primary, SymPy fallback, selected via `IRENE_SYMBOLIC_BACKEND`. A hot-path micro-benchmark shows the abstraction's per-call tax is small at shipped problem sizes (≈+6 µs per polynomial construction, ≈+27 µs per Gröbner basis against solve times of $\ge 0.1$ s), so backend choice is a second-order factor in end-to-end runtimes.
+**Semigroup-algebraic representation.** Irene does not model problems as plain polynomials $f(x_1,\dots,x_n)$ directly: the user declares a commutative semigroup (monomial exponents) and works inside its semigroup algebra, so expressions carry explicit support/exponent data that downstream routines consume as geometry rather than re-parsing. The algebra layer is built on a swappable symbolic engine — SymEngine primary, SymPy fallback, selected via `IRENE_SYMBOLIC_BACKEND`. A hot-path micro-benchmark shows the abstraction's per-call tax is small at shipped problem sizes ($\approx$ +6 µs per polynomial construction, $\approx$ +27 µs per Gröbner basis against solve times of $\ge 0.1$ s), so backend choice is a second-order factor in end-to-end runtimes.
 
 **Unified engine.** One entry point covers all relaxation families:
 
