@@ -10,7 +10,10 @@ tags:
 authors:
   - name: "Mehdi Ghasemi"
     orcid: 0000-0002-9551-1780
-    affiliation: "Edmonton Police Service"
+    affiliation: "1"
+affiliations:
+  - name: "Edmonton Police Service, Canada"
+    index: 1
 date: 2 December 2026
 bibliography: paper.bib
 ---
