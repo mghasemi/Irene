@@ -1,0 +1,8 @@
+blank_issues_enabled: false
+contact_links:
+  - name: Usage questions and general discussion
+    url: https://github.com/mghasemi/Irene/discussions
+    about: Ask how to model a problem, or discuss which relaxation family fits — Discussions, not issues.
+  - name: Contributing guide
+    url: https://github.com/mghasemi/Irene/blob/master/CONTRIBUTING.md
+    about: Setup, test layout, and the review expectations before opening a pull request.

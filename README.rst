@@ -140,6 +140,37 @@ The theoretical foundations of the relaxation hierarchies implemented here are d
 - M. Ghasemi, J. B. Lasserre, M. Marshall, *Lower Bounds on the Global Minimum of a Polynomial*, Computational Optimization and Applications 56(1), 2013. `arXiv:1209.3049 <https://arxiv.org/abs/1209.3049>`_
 - M. Ghasemi, M. Marshall, *Lower Bounds for Polynomials Using Geometric Programming*, SIAM Journal on Optimization 22(2), 460–473, 2012. `DOI:10.1137/110836869 <https://doi.org/10.1137/110836869>`_
 
+Citation
+=============================
+
+If you use Irene in published work, please cite the version you used. ``CITATION.cff`` carries both
+records; the concept DOI always resolves to the newest release.
+
+- Concept DOI (all versions): `10.5281/zenodo.23324901 <https://doi.org/10.5281/zenodo.23324901>`_
+- v1.5.0: `10.5281/zenodo.23324902 <https://doi.org/10.5281/zenodo.23324902>`_
+
+The relaxation hierarchies implemented here are described in the papers listed under *Related Work*.
+
+Project history
+=============================
+
+The package dates from 2016 and has been maintained as a research tool since. Development was light
+between 2018 and 2022 while the author worked on applications, resumed in 2023, and the current
+maintenance cycle began in 2026. ``CHANGELOG.md`` records every released version.
+
+Support
+=============================
+
+See ``SUPPORT.md``. Bugs go to the issue tracker with a minimal reproducer; usage questions are better
+in `Discussions <https://github.com/mghasemi/Irene/discussions>`_.
+
+Contributing
+=============================
+
+``CONTRIBUTING.md`` covers setup, test layout, and review expectations. Contributions are governed by
+``CODE_OF_CONDUCT.md``. Generative-AI assistance is permitted under ``AI_POLICY.md`` and must be
+disclosed in the pull request.
+
 License
 =============================
 
