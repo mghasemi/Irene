@@ -3,17 +3,20 @@
 All notable changes to Irene are documented here.
 Versioning follows [Semantic Versioning](https://semver.org/).
 
-## [Unreleased]
+## [1.5.1] — 2026-12-03
+
+Metadata and documentation release. No changes to the optimization code paths.
 
 ### Added
 
+- `Irene.__version__`, read from installed distribution metadata (`importlib.metadata`), with a source-tree fallback.
 - `CODE_OF_CONDUCT.md` (Contributor Covenant 2.1), `SUPPORT.md`, `AI_POLICY.md`.
 - Issue templates (bug report, feature request) and a pull-request template.
 - README sections for citation, project history, support, and contributing.
 
 ### Changed
 
-- PyPI classifiers added to `pyproject.toml` (development status, audience, licence, Python versions, topics).
+- PyPI classifiers added to `pyproject.toml` (development status, audience, Python versions, topics).
 - Package description no longer describes the current line as a "modernized rewrite"; it states what the package does.
 
 ## [1.5.0] — 2026-10-12

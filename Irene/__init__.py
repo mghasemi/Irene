@@ -1,3 +1,12 @@
+"""Irene: polynomial optimization via SOS, SONC and geometric-programming hierarchies."""
+
+from importlib.metadata import PackageNotFoundError, version as _dist_version
+
+try:
+    __version__ = _dist_version("Irene")
+except PackageNotFoundError:  # running from a source tree with no installed metadata
+    __version__ = "1.5.1"
+
 from .base import LaTeX
 from .sdp import sdp
 from .relaxations import SDPRelaxations, SDRelaxSol, Mom

@@ -42,7 +42,7 @@ project = 'Irene'
 copyright = '2016-2026, Mehdi Ghasemi'
 author = 'Mehdi Ghasemi'
 version = '1.5'
-release = '1.5.0'
+release = '1.5.1'
 language = 'en'
 
 exclude_patterns = ['_build', 'Thumbs.db', '.DS_Store']

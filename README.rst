@@ -93,27 +93,36 @@ Run test suites configured in ``pyproject.toml``::
 
 The project includes tests under ``Irene/tests/`` and ``tests/``.
 
-Quick Start (Modern API)
+Quick Start
 =============================
+
+Section 3, Example 3.3 of the SONC paper: minimise ``f = 1 + 2x²y⁴ + ½x³y²`` subject to
+``1/3 − x⁶y² ≤ 0``. Constraints enter as ring elements in ≤ 0 form.
 
 .. code-block:: python
 
    from Irene.grouprings import CommutativeSemigroup, SemigroupAlgebra
    from Irene.program import OptimizationProblem
-   from Irene.relaxation_api import RelaxationEngine
+   from Irene.sonc import SONCRelaxations
 
-   sg = CommutativeSemigroup(["x", "y", "z"])
-   sga = SemigroupAlgebra(sg)
-   x, y, z = sga["x"], sga["y"], sga["z"]
+   S = CommutativeSemigroup(["x", "y"])
+   SA = SemigroupAlgebra(S)
+   x, y = SA["x"], SA["y"]
 
-   prog = OptimizationProblem(sga)
-   prog.set_objective(-2*x + y - z)
-   prog.add_constraint(x + y + z <= 4)
-   prog.add_constraint(x >= 0)
+   f = 1 + 2 * x**2 * y**4 + 0.5 * x**3 * y**2
+   g1 = (1.0 / 3.0) - x**6 * y**2
 
-   engine = RelaxationEngine(prog, order=2, solver="cvxpy")
-   result = engine.solve("sos")
-   print(result.status, result.value)
+   problem = OptimizationProblem(SA)
+   problem.set_objective(f)
+   problem.add_constraints([g1])
+
+   bound = SONCRelaxations(problem, verbosity=0).solve()
+   print(f"SONC lower bound: {bound:.10f}")
+
+which prints a value of approximately ``0.9384383`` (the last digits are solver-tolerance dependent).
+
+``RelaxationEngine`` (``Irene.relaxation_api``) is the unified entry point when you want ``sos``,
+``sonc`` and the two-step hybrid methods on one problem; see the API documentation under ``doc/``.
 
 Legacy API Compatibility
 =============================
