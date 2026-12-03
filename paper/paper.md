@@ -67,4 +67,4 @@ In preparing this manuscript and developing parts of the software, the author us
 
 # Acknowledgements
 
-This work was partially supported by Defence Research and Development Canada (DRDC) under grant CMN1-008. The funding agency had no role in the design or implementation of the software or in the preparation of this manuscript.
+This work was partially supported by Defence Research and Development Canada (DRDC) under grant CMN1-008. The funding agency had no role in the design or implementation of the software or in the preparation of this manuscript. The author declares no conflicts of interest.
