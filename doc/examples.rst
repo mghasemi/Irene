@@ -119,3 +119,55 @@ This is the recommended consistency check after modifying optimization modules
 or documentation examples. Individual test files can be run separately, e.g.::
 
     python -m pytest tests/test_sosonc.py -v
+
+Python snippets by task
+=======================
+
+Each block below is complete and runnable against the installed package; the printed output shown is
+what the current release produces.
+
+**Reduce the relaxation basis with the Newton polytope.** The Motzkin polynomial at degree 6 needs 28
+monomials; structure-aware pruning keeps 10.
+
+.. code-block:: python
+
+   from Irene.grouprings import CommutativeSemigroup, SemigroupAlgebra
+   from Irene.newton_polytope import prune_basis_from_polys
+
+   sg = CommutativeSemigroup(["x", "y"])
+   sga = SemigroupAlgebra(sg)
+   x, y = sga["x"], sga["y"]
+
+   motzkin = x**4 * y**2 + x**2 * y**4 + 1 - 3 * x**2 * y**2
+
+   pruner = prune_basis_from_polys([motzkin], num_vars=2, max_degree=6)
+   print(pruner.full_basis_size, "->", pruner.pruned_basis_size)
+
+Output::
+
+   28 -> 10
+
+**Detect correlative sparsity before building an SDP.** Polynomials whose supports fall into
+disconnected variable groups admit a block-diagonal relaxation.
+
+.. code-block:: python
+
+   from Irene.grouprings import CommutativeSemigroup, SemigroupAlgebra
+   from Irene.sparsity import detect_sparsity_from_polys
+
+   sg = CommutativeSemigroup(["x", "y"])
+   sga = SemigroupAlgebra(sg)
+   x, y = sga["x"], sga["y"]
+
+   motzkin = x**4 * y**2 + x**2 * y**4 + 1 - 3 * x**2 * y**2
+   disk = 1 - x**2 - y**2
+
+   sp = detect_sparsity_from_polys([motzkin, disk], num_vars=2)
+   print("is_sparse:", sp.is_sparse, "| components:", sp.components)
+   print(sp.summary())
+
+Output::
+
+   is_sparse: True | components: [[0], [1]]
+   {'num_vars': 2, 'num_components': 2, 'is_sparse': True, 'component_sizes': [1, 1], 'components': [[0], [1]], 'edges': 0}
+

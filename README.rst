@@ -97,7 +97,7 @@ Quick Start
 =============================
 
 Section 3, Example 3.3 of the SONC paper: minimise ``f = 1 + 2x²y⁴ + ½x³y²`` subject to
-``1/3 − x⁶y² ≤ 0``. Constraints enter as ring elements in ≤ 0 form.
+``1/3 − x⁶y² ≥ 0``. Constraints enter as ring elements meaning "this expression is non-negative".
 
 .. code-block:: python
 
