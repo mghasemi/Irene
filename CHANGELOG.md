@@ -3,6 +3,12 @@
 All notable changes to Irene are documented here.
 Versioning follows [Semantic Versioning](https://semver.org/).
 
+## [Unreleased]
+
+### Changed
+
+- `requires-python` corrected from `>=3.10` to `>=3.11`, and the `Python :: 3.10` classifier dropped. The pinned `cvxpy==1.9.2` declares `Requires-Python >=3.11`, so 3.10 was never installable; `CONTRIBUTING.md` and the CI matrix already stated 3.11+.
+
 ## [1.5.1] — 2026-12-03
 
 Metadata and documentation release. No changes to the optimization code paths.
