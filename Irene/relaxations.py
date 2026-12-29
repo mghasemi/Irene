@@ -491,11 +491,26 @@ class SDPRelaxations(base):
 
     def AddConstraint(self, cnst):
         r"""
-        Takes an (in)equality as an algebraic combination of the 
-        generating functions that defines the feasibility region.
-        It reduces the defining (in)equalities according to the
-        given relations.
+        Takes a relational constraint (``>=``, ``>``, ``<=``, ``<`` or
+        :class:`sympy.Equality`) on an algebraic combination of the generating
+        functions that defines the feasibility region, and reduces it according
+        to the given relations.
+
+        Bare polynomial expressions are **not** accepted: they have no
+        direction, so silently ignoring them would produce a wrong SDP.  Pass
+        ``expr >= 0`` for inequalities, ``Eq(expr, 0)`` (not ``expr == 0``,
+        which evaluates to a bool in SymPy) for equalities, or use
+        ``relations=[...]`` for equality relations in the quotient algebra.
         """
+        if not isinstance(cnst, (self.GEQ, self.GT, self.LEQ, self.LT, self.EQ)):
+            raise TypeError(
+                "AddConstraint expects a relational constraint "
+                "(>=, >, <=, <, or sympy.Eq); got "
+                f"{type(cnst).__name__}. Bare polynomials are not accepted - "
+                "pass `expr >= 0` for inequalities, `Eq(expr, 0)` (not "
+                "`expr == 0`) for equalities, or use relations=[...] for "
+                "equality relations."
+            )
         self.OrgConst.append(cnst)
         if isinstance(cnst, (self.GEQ, self.GT)):
             non_red_exp = cnst.lhs - cnst.rhs

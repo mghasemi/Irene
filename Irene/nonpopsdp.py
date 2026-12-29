@@ -28,7 +28,7 @@ Integration with DSDP-ADE benchmarks:
 from math import factorial, pi, exp as math_exp, sin as math_sin, cos as math_cos
 
 import numpy as np
-from sympy import Symbol, Poly, sympify, expand
+from sympy import Symbol, Poly, sympify, expand, Eq
 
 from .relaxations import SDPRelaxations
 
@@ -394,7 +394,7 @@ class NonPOPSDP:
             elif sense == "leq":
                 sdp.AddConstraint(poly <= 0)
             elif sense == "eq":
-                sdp.AddConstraint(poly == 0)
+                sdp.AddConstraint(Eq(poly, 0))
 
         # Set moment order
         sdp.MomentsOrd(self.relax_order)
@@ -535,7 +535,7 @@ class NonPOPSDP_Multi:
             elif sense == "leq":
                 sdp.AddConstraint(poly <= 0)
             elif sense == "eq":
-                sdp.AddConstraint(poly == 0)
+                sdp.AddConstraint(Eq(poly, 0))
 
         sdp.MomentsOrd(self.relax_order)
 

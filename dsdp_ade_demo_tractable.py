@@ -17,7 +17,7 @@ This is small enough that order-2 converges cleanly while still exercising:
 import os
 os.environ["IRENE_QUOTIENT_BASIS"] = "border"
 
-from sympy import symbols, expand
+from sympy import symbols, expand, Eq
 from Irene.dsdp import DSDPRelaxations
 from Irene.relaxation_api import RelaxationEngine
 from Irene.program import OptimizationProblem
@@ -54,7 +54,7 @@ du = dx_syms[u]
 ade_constraint = expand(du - u)
 print(f"  ADE constraint: {ade_constraint}")
 
-dsdp.AddConstraint(ade_constraint)
+dsdp.AddConstraint(Eq(ade_constraint, 0))
 dsdp.SetObjective(x * u)
 
 # Configure border-basis reduction

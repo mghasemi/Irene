@@ -278,10 +278,22 @@ class SymbolicEngine:
         sp_gens = [to_sympy(g) if _HAS_SYMENGINE and isinstance(g, se.Basic) else g for g in gens]
         return sp.groebner(sp_polys, *sp_gens, order=order)
 
-    def reduced(self, expr, groebner_basis):
-        """Reduce expression modulo Groebner basis -- always SymPy."""
-        sp_expr = to_sympy(expr) if _HAS_SYMENGINE and isinstance(expr, se.Basic) else expr
-        sp_gb = [to_sympy(g) for g in groebner_basis]
+    def reduced(self, expr, groebner_basis, order=None):
+        """Reduce expression modulo Groebner basis -- always SymPy.
+
+        SymPy's :func:`sympy.reduced` defaults to the lex monomial order even
+        when the basis was built under another order (e.g. ``grlex``); passing
+        the wrong order can leave a nonzero remainder for an ideal member.
+        Propagate the basis's own ordering when available, or an explicit
+        ``order`` argument.
+        """
+        sp_expr = to_sympy(expr) if _HAS_SYMENGINE and isinstance(expr, se.Basic) else sp.sympify(expr)
+        sp_gb = [to_sympy(g) if _HAS_SYMENGINE and isinstance(g, se.Basic) else sp.sympify(g)
+                 for g in groebner_basis]
+        if order is None:
+            order = getattr(groebner_basis, "order", None)
+        if order is not None:
+            return sp.reduced(sp_expr, sp_gb, order=order)
         return sp.reduced(sp_expr, sp_gb)
 
     def Poly(self, expr, *gens):

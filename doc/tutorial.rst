@@ -105,6 +105,11 @@ Mixing the conventions is the most common source of a nonsensical bound: a const
 wrong direction inverts the feasible set, and the relaxation happily returns a bound for a problem you
 did not mean to ask.
 
+On the legacy ``SDPRelaxations`` interface, a bare polynomial passed to ``AddConstraint`` now raises
+``TypeError`` instead of being silently dropped: write ``expr >= 0`` for inequalities and
+``sympy.Eq(expr, 0)`` for equalities (note that ``expr == 0`` evaluates to a Python bool in SymPy).
+Equality relations that define the quotient algebra belong in ``relations=[...]``.
+
 Reading the result, and what goes wrong
 =======================================
 

@@ -14,6 +14,11 @@ Versioning follows [Semantic Versioning](https://semver.org/).
 
 - `requires-python` corrected from `>=3.10` to `>=3.11`, and the `Python :: 3.10` classifier dropped. The pinned `cvxpy==1.9.2` declares `Requires-Python >=3.11`, so 3.10 was never installable; `CONTRIBUTING.md` and the CI matrix already stated 3.11+.
 
+### Fixed
+
+- `SDPRelaxations.AddConstraint` (inherited by `DSDPRelaxations`) now raises `TypeError` for non-relational arguments instead of silently dropping them and solving an unconstrained SDP. Bare polynomials must be passed as `expr >= 0`; equalities must use `sympy.Eq(expr, 0)` (not `expr == 0`, which is a bool) or quotient `relations=[...]`. Direct-constructor tests were updated to relational constraints and strengthened (`tests/test_relaxations.py`), and existing bare-polynomial call sites in `Irene/nonpopsdp.py`, `dsdp_ade_demo_tractable.py`, `benchmarks/archive/benchmark_backends.py`, and `run_phase_c_benchmark.py` were corrected.
+- `SymbolicEngine.reduced` now propagates the Gröbner basis monomial order (or an explicit `order=` argument) to `sympy.reduced` instead of falling back to lex. Previously, with `SDPRelaxations.SetMonoOrd("grlex" | "grevlex")`, ideal members could reduce to a nonzero remainder (e.g. `(x+2y)(xy-1)` in `<x²-y³, xy-1>` reduced to `-x+y⁴`), corrupting quotient-reduced bases. Regression tests added in `tests/test_relaxations.py` and `Irene/tests/test_symbolic_engine.py`.
+
 ## [1.5.1] — 2026-12-03
 
 Metadata and documentation release. No changes to the optimization code paths.

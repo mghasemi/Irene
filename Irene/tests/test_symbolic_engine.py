@@ -180,6 +180,19 @@ class TestSymPyOnlyOps:
             f = eng.lambdify(x, x**2 + 1, "numpy")
             assert abs(f(np.array([2.0])) - 5.0) < 1e-12
 
+    def test_reduced_preserves_groebner_order(self):
+        """Reduction must use the basis monomial order, not SymPy's default lex."""
+        import sympy as sp
+        x, y = sp.symbols("x y")
+        ideal_member = (x + 2 * y) * (x * y - 1)
+        for order in ("grlex", "grevlex"):
+            G = engine.groebner([x**2 - y**3, x * y - 1], x, y, order=order)
+            _, remainder = engine.reduced(ideal_member, G)
+            assert sp.simplify(remainder) == 0
+            # Explicit order argument must work as well.
+            _, remainder2 = engine.reduced(ideal_member, list(G), order=order)
+            assert sp.simplify(remainder2) == 0
+
 
 # ---------------------------------------------------------------------------
 # Env var integration
