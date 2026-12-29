@@ -37,6 +37,15 @@ Code Documentation
 .. automodule:: Irene.relaxation_api
    :members:
 
+.. automodule:: Irene.residual_certificate
+   :members:
+
+.. automodule:: Irene.matrix_sos
+   :members:
+
+.. automodule:: Irene.residual_reduction
+   :members:
+
 .. automodule:: Irene.sparse_moment
    :members:
 

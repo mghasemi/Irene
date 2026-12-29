@@ -48,6 +48,7 @@ Contents:
    sparsity
    newton_polytope
    relaxation_api
+   residual_reduction
 
 .. toctree::
    :maxdepth: 2

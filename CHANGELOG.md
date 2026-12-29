@@ -5,6 +5,11 @@ Versioning follows [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+### Added
+
+- `Irene.residual_certificate`: constructive residual-polynomial certificates for exact SOS relaxations (Huang, arXiv:2612.20930). Provides KKT optimality parameters (`optimality_parameters`), Hermite interpolation, local/global residual polynomials (`local_residual`, `global_residual`), the positive-definite matrix representation `r = v^T H v` (`matrix_representation`, `positive_definite_correction`), Lemma A.1 derivative bounds, Appendix B minimizer count/separation bounds, and log-space evaluators for the explicit order bounds of Theorem 1.1 / Corollary 1.2. Validated against the paper's Examples 3.4 and 4.4 in `tests/test_residual_certificate.py`.
+- `Irene.matrix_sos` and `Irene.residual_reduction`: opt-in residual-certificate order reduction, enabled by `RelaxationConfig(residual_reduction=True)` (default `False`). The engine extracts candidate minimizers from a low-order probe relaxation, rationalizes coefficients/points, verifies exact KKT/optimality parameters, builds the residual `r` and matrix factor `H`, and solves a matrix-SOS SDP (`matrix_sos_margin`) for `H - mu I` in the matrix quadratic module. On success it returns the certified exact value with `solver_info["matrix_degree"] < order` and `solver_info["effective_order"] <= order` without building the higher-order scalar SDP; on failure it falls back to the standard relaxation. Includes a degree-budget guard that aborts before expanding localization factors when they exceed the requested order, coordinate-permutation handling for colliding minimizer projections, and a `rho` candidate search. Covered by `tests/test_residual_reduction.py`, including the active-constraint boundary problem `min 0.5(x^2+y^2)+x` s.t. `x>=0, 1-x^2-y^2>=0` (requested order 7 -> matrix degree 5, effective order 6), a 3-variable two-minimizer extension, a sheared coordinate-reordering instance, and a boundary optimum that falls back cleanly.
+
 ### Changed
 
 - `requires-python` corrected from `>=3.10` to `>=3.11`, and the `Python :: 3.10` classifier dropped. The pinned `cvxpy==1.9.2` declares `Requires-Python >=3.11`, so 3.10 was never installable; `CONTRIBUTING.md` and the CI matrix already stated 3.11+.

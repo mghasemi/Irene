@@ -69,7 +69,7 @@ Returns a :class:`RelaxResult` with attributes:
 - **method** (str): The relaxation method that was run
 - **runtime**, **init_time** (float): Wall-clock seconds for solve and setup phases
 - **certificate**: SOS certificate when available (SDP path)
-- **solver_info** (dict): Backend diagnostics; on the SDP path includes the relaxation order actually used under ``"order"`` plus the raw solver status string
+- **solver_info** (dict): Backend diagnostics; on the SDP path includes the relaxation order actually used under ``"order"`` plus the raw solver status string. With ``RelaxationConfig(residual_reduction=True)`` a successful certificate adds ``residual_certificate``, ``reduced_order``, ``requested_order``, ``effective_order``, ``matrix_degree`` and ``probe_order``; a fallback adds ``residual_reduction_attempted`` and ``residual_reduction_message``.
 
 The unified engine does not expose a moment-basis size in this contract: basis-size telemetry comes from the reduction pipeline (set ``verbose_reduction=True`` to print measured lines such as ``[SDPRlx] Newton pruning: 28 -> 28``) or from the legacy ``SDPRelaxations`` interface documented in ``sdp.rst``, whose result dict includes ``basis_size``.
 
@@ -88,6 +88,7 @@ The ``RelaxationConfig`` dataclass controls the reduction pipeline:
        sparsity_detection=False,            # Auto-detect correlative sparsity
        quotient_basis="groebner",           # "groebner" | "border" -- reduction engine
        verbose_reduction=False,             # Print reduction diagnostics
+       residual_reduction=False,            # Opt-in residual-certificate order reduction
    )
 
 Fields:
@@ -97,6 +98,7 @@ Fields:
 - **sparsity_detection** (bool): Whether to auto-detect and exploit correlative sparsity
 - **quotient_basis** (str): Quotient-ring reduction engine used by ``ReduceExp`` and ``ReducedMonomialBase``. ``"groebner"`` (default) uses the classical SymPy Groebner-basis reduction — the behavior of original Irene; ``"border"`` uses Irene's ``BorderBasis`` quotient-algebra reduction (numerically computed multiplication tables). The environment variable ``IRENE_QUOTIENT_BASIS=groebner|border`` sets the default when no explicit config is passed.
 - **verbose_reduction** (bool): Print detailed reduction diagnostics during construction
+- **residual_reduction** (bool): Opt-in residual-certificate order reduction for the SOS path. When ``True``, the engine first attempts to certify the optimum through the residual-polynomial / positive-definite matrix representation of Huang (arXiv:2612.20930), using a low-order probe relaxation plus a matrix-SOS SDP at a smaller matrix degree. On success, ``solver_info`` reports ``residual_certificate=True``, ``effective_order`` and ``matrix_degree``; on failure the standard relaxation runs and the reason is stored in ``solver_info["residual_reduction_message"]``. Default ``False``. See :doc:`residual_reduction` for the method, validation examples and limitations.
 
 By default, reductions are disabled for compatibility. Enable them explicitly with
 ``reduction_method`` or the corresponding boolean flags.

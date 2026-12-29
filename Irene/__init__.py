@@ -16,6 +16,22 @@ from .grouprings import *
 from .program import *
 from .matrices import *
 from .telemetry import timed, TelemetryContext, get_telemetry, clear_telemetry, export_json
+from .residual_certificate import (
+    optimality_parameters,
+    local_residual,
+    global_residual,
+    matrix_representation,
+    positive_definite_correction,
+    hermite_interpolation,
+    derivative_bounds,
+    minimizer_count_bound,
+    minimizer_separation_constant,
+    minimizer_separation_bound,
+    theorem_1_1_bound,
+    corollary_1_2_bound,
+)
+from .matrix_sos import MatrixSOSResult, matrix_sos_margin
+from .residual_reduction import ResidualReductionResult, certify_with_residual
 from .sparse_moment import (ToricSetup, toric_ideal, deg_A, moment_indices,
                             prolongations, SparseMomentSDP, SparseMomentResult,
                             test_theorem_327, RankTestResult,

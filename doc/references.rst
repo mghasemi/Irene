@@ -58,6 +58,24 @@ Moment/SOS hierarchy and polynomial optimization
   Optimization*, Cambridge Texts in Applied Mathematics **52**, Cambridge
   University Press, 2015.
 
+---------------------------------------------------
+Exact relaxation order and residual certificates
+---------------------------------------------------
+
+For the constructive residual-polynomial / positive-definite matrix
+representation and the opt-in order-reduction path in :doc:`residual_reduction`:
+
+- L. Huang, *Quantitative bounds on the exact relaxation order of the
+  Sum-of-Squares hierarchy*, preprint
+  `arXiv:2612.20930 <https://arxiv.org/abs/2612.20930>`__ (2026), math.OC.
+  The paper establishes explicit upper bounds on the smallest exact relaxation
+  order under the Archimedan assumption and the classical optimality conditions
+  at every minimizer; Sections 3--4 supply the residual-polynomial and matrix
+  representation implemented in ``Irene.residual_certificate``, Theorem 2.1 is
+  the matrix Positivstellensatz with Bernstein-norm degree control, and
+  Appendices A--B collect the elementary estimates and minimizer-separation
+  bounds exposed by the module.
+
 ----------------------------------------
 Geometric-programming bounds
 ----------------------------------------

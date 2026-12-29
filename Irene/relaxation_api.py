@@ -133,7 +133,9 @@ class RelaxationEngine:
         Use signomial GP local solver for the SONC portion.
     config : RelaxationConfig, optional
         Phase 3 reduction pipeline configuration (Newton polytope pruning,
-        border basis, correlative sparsity).  Defaults to no reduction.
+        border basis, correlative sparsity) and opt-in residual-certificate
+        order reduction (``residual_reduction=True``, default off).  Defaults
+        to no reduction.
 
     Examples
     --------
@@ -262,10 +264,57 @@ class RelaxationEngine:
         """Route to SDPRelaxations backend."""
         result = RelaxResult(method="sos")
         t0 = time.time()
+        requested_order = order if order is not None else self.order
+        residual_attempt = None
+        residual_message = ""
+
+        # Opt-in residual-certificate order reduction (default off).
+        if getattr(self.config, "residual_reduction", False):
+            try:
+                from .residual_reduction import certify_with_residual
+
+                residual_attempt = certify_with_residual(
+                    self.prog,
+                    requested_order=requested_order,
+                    solver=solver or self.solver,
+                )
+                if (
+                    residual_attempt.success
+                    and residual_attempt.matrix_degree is not None
+                    and residual_attempt.effective_order is not None
+                    and residual_attempt.matrix_degree < requested_order
+                    and residual_attempt.effective_order <= requested_order
+                ):
+                    result.value = float(residual_attempt.value)
+                    result.status = "optimal"
+                    result.error_code = 0
+                    result.message = residual_attempt.message
+                    result.certificate = residual_attempt.certificate
+                    result.solver_info = {
+                        "solver": residual_attempt.certificate.get(
+                            "matrix_sdp_solver", solver or self.solver
+                        ),
+                        "residual_certificate": True,
+                        "reduced_order": True,
+                        "requested_order": requested_order,
+                        "effective_order": residual_attempt.effective_order,
+                        "matrix_degree": residual_attempt.matrix_degree,
+                        "probe_order": residual_attempt.probe_order,
+                        "status_str": "residual certificate verified",
+                    }
+                    result.runtime = time.time() - t0
+                    return result
+            except Exception as exc:  # never break the standard path
+                residual_attempt = None
+                residual_message = str(exc)[:300]
+            else:
+                residual_message = (
+                    residual_attempt.message if residual_attempt is not None else ""
+                )
 
         try:
             sdp_relax = self._get_sdp_relax()
-            sdp_relax.MomentsOrd(order if order is not None else self.order)
+            sdp_relax.MomentsOrd(requested_order)
             sdp_relax.SetSDPSolver(solver or self.solver)
             sdp_relax.InitSDP()
             result.init_time = time.time() - t0
@@ -299,9 +348,12 @@ class RelaxationEngine:
             result.certificate = getattr(sol, "f_sos", None)
             result.solver_info = {
                 "solver": solver or self.solver,
-                "order": order or self.order,
+                "order": requested_order,
                 "status_str": str(getattr(sol, "Status", "")),
             }
+            if getattr(self.config, "residual_reduction", False):
+                result.solver_info["residual_reduction_attempted"] = True
+                result.solver_info["residual_reduction_message"] = residual_message[:300]
 
         except Exception as exc:
             result.status = "error"

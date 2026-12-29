@@ -114,6 +114,19 @@ class RelaxationConfig:
         (only used when ``reduction_method='border_basis'``).  Default ``2``.
     verbose_reduction : bool
         Print diagnostics (basis sizes, reduction ratios) during setup.
+    residual_reduction : bool
+        Opt-in residual-certificate order reduction for the SOS path.  When
+        ``True``, ``RelaxationEngine.solve('sos')`` first attempts to certify
+        the optimum using the constructive residual-polynomial /
+        positive-definite matrix representation of Huang (arXiv:2612.20930):
+        candidate minimizers are extracted from a cheap low-order probe
+        relaxation, the residual ``r`` and matrix factor ``H`` are built
+        symbolically, and a matrix-SOS SDP certifies ``H - mu I`` in the
+        matrix quadratic module.  If this succeeds with a matrix degree
+        strictly smaller than the requested order and an induced scalar order
+        not exceeding it, the certified exact value is returned without
+        solving the higher-order scalar SDP.  Otherwise the engine falls back
+        to the standard relaxation.  Default ``False`` (opt-in only).
     """
 
     reduction_method: str = "none"
@@ -123,6 +136,7 @@ class RelaxationConfig:
     border_basis_degree: int = 2
     verbose_reduction: bool = False
     quotient_basis: str = "groebner"
+    residual_reduction: bool = False
 
     def __post_init__(self):
         valid_methods = {"none", "newton_polytope", "border_basis", "sparsity"}
