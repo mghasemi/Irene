@@ -33,6 +33,7 @@ Implemented modernization highlights in this repository:
 
 - Unified relaxation entrypoint in ``Irene/relaxation_api.py``
 - Opt-in residual-certificate order reduction: ``RelaxationConfig(residual_reduction=True)`` (default ``False``) attempts to certify exactness through the residual-polynomial / positive-definite matrix representation of Huang (arXiv:2612.20930), replacing a requested higher-order scalar SOS SDP with a smaller matrix-SOS SDP when the certificate succeeds and falling back otherwise. See ``doc/residual_reduction.rst``.
+- Sparse moment method for real roots of sparse polynomial systems (Baumbach & Bender, arXiv:2609.33313): ``Irene/sparse_moment.py`` implements Algorithms 1 and 2 with toric-ideal truncation, sparse border bases and Stickelberger recovery; see ``doc/sparse_moment.rst`` and ``examples/benchmark_sparse_moment.py``.
 - Runtime telemetry helpers in ``Irene/telemetry.py``
 
 Structural reduction modules (border basis, correlative sparsity detection, Newton polytope
@@ -53,7 +54,7 @@ Requirements
 
 Core runtime (from ``pyproject.toml``):
 
-- Python >= 3.10
+- Python >= 3.11
 - sympy, numpy, scipy
 - cvxpy, cvxopt
 - gpkit, multiprocess

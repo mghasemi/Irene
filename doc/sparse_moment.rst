@@ -100,6 +100,11 @@ Quick Example
    out = solve_sparse_real_roots([x**4 - 5*x**2 + 4], A=[(2, 0), (3, 0)])
    print(sorted(v["z1"] for v in out.roots))     # [-2.0, -1.0, 1.0, 2.0]
 
+   # Algorithm 2: one random real root via a Gaussian objective on R[A]_{2s}.
+   from Irene.sparse_moment import randomized_single_root
+   single = randomized_single_root([x**3 - x], A=[(1,)], s=1, seed=1)
+   print(single.root, single.bwe)                # {'z1': -1.0} 0.0
+
 The first is the dense/univariate case; the second exercises the toric relations
 :math:`(x^2)^3 = (x^3)^2` (= :math:`x^6`) so the moment matrices are sized by
 exponents of :math:`R[A]` rather than the full ring.
@@ -126,8 +131,21 @@ Public API
 - ``recover_all_sparse_roots(result, A, f_system, seed, tol)`` — sparse
   Stickelberger recovery of all real toric points with per-root backward error
   (paper eq. (12)).
+- ``randomized_single_root(f_system, A, s, seed, ...)`` — Algorithm 2: minimize
+  a Gaussian objective on :math:`R[A]_{2s}` over :math:`K_t`, test
+  :math:`\operatorname{rank} M_k(\Lambda)=1` for
+  :math:`\max\{D,\rho_A\}\le k\le\lfloor t/2\rfloor`, and return one real toric
+  point plus its maximal ideal and BWE.
 - ``solve_sparse_real_roots(f_system, A, ...)`` — top-level pipeline
-  (Algorithm 1 + border basis + Stickelberger).
+  (Algorithm 1 + border basis + Stickelberger). When ``A`` is omitted, it is
+  inferred as the union of nonzero support exponents over the sorted ambient
+  variables; torus caveat: ``R[A]`` may be smaller than the ambient ring, so
+  returned values are generator values ``z_i = x^{a_i}`` (e.g. ``x**2 - 1``
+  infers ``A = ((2,),)`` and returns ``z1 = 1``). ``randomized_single_root``
+  uses the same inference rule.
+- ``examples/benchmark_sparse_moment.py`` — dense-vs-sparse SDP dimension and
+  solve-time benchmark for families A1/A2/A3 (Section 5.1); writes plots to
+  ``/home/mehdi/Code/Python/Plots/``.
 
 Numerical Notes
 ===============
@@ -152,6 +170,9 @@ Integration Notes
   dense Lasserre hierarchy keeps every monomial up to degree :math:`t`, the
   sparse moment method keeps only the monomials in :math:`R[A]^t`, which is
   often far smaller.
-- `scripts/verify_article_examples.py` reproduces the paper's concrete claims
+- `examples/verify_article_examples.py` reproduces the paper's concrete claims
   (Examples 3.8, 3.16, 3.18, 4.8, 4.13) against this implementation — run it
   with the project venv to confirm the numerical statements in this page.
+- `examples/benchmark_sparse_moment.py` compares sparse vs dense moment SDP
+  dimensions and solve times for families A1/A2/A3 and writes plots under
+  ``/home/mehdi/Code/Python/Plots/``.

@@ -7,20 +7,23 @@ x^{alpha_r}] by exploiting the toric ideal T_A to keep moment matrices small,
 with a termination guarantee via sparse flat-extension rank conditions
 (Theorem 3.27 of the paper).
 
-This module currently provides S51.0 -- the semigroup-ring setup:
+Prior art: Lasserre--Laurent--Rostalski (JSC 2013), Laurent--Rostalski (FCM
+2008), Laurent--Mourrain (Arch. Math. 2009, connected-to-one flat extensions),
+and Mourrain--Trebuchet (CASC 2014, toric border bases).
 
-* ``ToricSetup``      -- exponent set A, ambient dimension, toric generators
+This module implements the full sparse-moment pipeline (Vikunja #51):
+
+* S51.0: ``ToricSetup`` -- exponent set A, ambient dimension, toric generators
 * ``toric_ideal(A)``  -- a Groebner basis G_A of T_A = ker(psi_A) in R[z]
 * ``rho_A``           -- max total degree of the generators (0 if T_A < 0>)
 * ``deg_A(f, A)``     -- the A-graduation: min{s : f in R[A]^s}
-
-LATER SUBTASKS (Vikunja #51): S51.2 Theorem 3.27 rank conditions and termination loop,
-S51.3 sparse border basis, S51.4 sparse Stickelberger eigenvalue recovery, S51.5
-Algorithm 2 (randomized single root).
-
-S51.1 provides: ``semigroup_level_map``, ``moment_indices`` (R[A]^t enumeration),
-``prolongations`` (H_t, eq. (9)) and ``SparseMomentSDP`` -- the K_t spectrahedron
-of eq. (10) as a standard-form SDP on CvxpySDPSolver.
+* S51.1: ``semigroup_level_map``, ``moment_indices`` (R[A]^t enumeration),
+  ``prolongations`` (H_t, eq. (9)) and ``SparseMomentSDP`` -- the K_t
+  spectrahedron of eq. (10) as a standard-form SDP on CvxpySDPSolver
+* S51.2: ``test_theorem_327`` rank conditions + ``solve_algorithm1`` loop
+* S51.3: ``SparseBorderBasis`` (connected-to-one border basis)
+* S51.4: ``recover_all_sparse_roots`` (sparse Stickelberger eigenvalue recovery)
+* S51.5: ``randomized_single_root`` (Algorithm 2, one real root).
 
 NOTATION (paper sections referenced)
 ------------------------------------
@@ -255,6 +258,34 @@ def _as_exponents(A) -> Tuple[Tuple[int, ...], ...]:
     if isinstance(A, ToricSetup):
         return A.A
     return tuple(_validate_exponents(A))
+
+
+def _infer_exponent_set(f_system: Sequence[sp.Basic]) -> Tuple[Tuple[int, ...], ...]:
+    """Infer ``A`` from the union of nonzero support exponents of the system.
+
+    Ambient variables are the sorted free symbols of the system (by name).  The
+    resulting semigroup algebra ``R[A]`` may be strictly smaller than the
+    ambient polynomial ring (torus caveat): for example ``x**2 - 1`` infers
+    ``A = ((2,),)``, whose real toric point is ``z1 = x**2 = 1`` rather than the
+    two ambient roots ``x = +/-1``.  Pass ``A`` explicitly when the ambient
+    roots are wanted and the support does not generate the full monomial ring.
+    """
+    fs = [sp.sympify(f) for f in f_system]
+    if not fs:
+        raise ValueError("cannot infer A from an empty system")
+    free = sorted(set().union(*[set(f.free_symbols) for f in fs]), key=str)
+    if not free:
+        raise ValueError("cannot infer A: system depends on no variables")
+    exps = set()
+    for f in fs:
+        p = sp.Poly(sp.expand(f), *free)
+        for monom in p.monoms():
+            t = tuple(int(e) for e in monom)
+            if any(t):
+                exps.add(t)
+    if not exps:
+        raise ValueError("cannot infer A: all polynomials are constant")
+    return tuple(_validate_exponents(tuple(sorted(exps))))
 
 
 def semigroup_level_map(A: Sequence[Sequence[int]], max_level: int) -> dict:
@@ -1616,6 +1647,12 @@ def solve_sparse_real_roots(f_system: Sequence[sp.Basic],
     ``no_real_roots`` recorded on it via ``roots == []`` and a non-empty kernel
     list left untouched.
 
+    If ``A`` is None it is inferred as the union of nonzero support exponents
+    over the sorted ambient variables.  Torus caveat: the inferred algebra
+    ``R[A]`` can be strictly smaller than the ambient ring, so the returned
+    points are generator values ``z_i = x^{a_i}``, not necessarily all ambient
+    roots (e.g. ``x**2 - 1`` infers ``A=((2,),)`` and returns ``z1 = 1``).
+
     Example
     -------
     >>> import sympy as sp
@@ -1623,14 +1660,12 @@ def solve_sparse_real_roots(f_system: Sequence[sp.Basic],
     >>> out = solve_sparse_real_roots([x*(x-1)*(x+1)], A=[(1,)])
     >>> sorted(round(v['z1'], 6) for v in out.roots)
     [-1.0, 0.0, 1.0]
+    >>> out2 = solve_sparse_real_roots([sp.Symbol('x')*sp.Symbol('y') - 1])
+    >>> out2.roots[0]['z1']             # inferred A = ((1,1),), z1 = xy
+    -1.0
     """
     if A is None:
-        free = sorted(set().union(*[set(sp.sympify(f).free_symbols) for f in f_system]),
-                      key=str)
-        if len(free) != 1:
-            raise ValueError("A cannot be inferred from %d variables; pass it "
-                             "explicitly" % len(free))
-        A_int = ((1,),)
+        A_int = _infer_exponent_set(f_system)
     else:
         A_int = _as_exponents(A)
 
@@ -1639,3 +1674,244 @@ def solve_sparse_real_roots(f_system: Sequence[sp.Basic],
     if not result.converged or result.rank_test is None or result.lambda_vec is None:
         return SparseRootsResult(kernel_polys=list(result.kernel_polys))
     return recover_all_sparse_roots(result, A_int, f_system=f_system, seed=seed)
+
+
+# ---------------------------------------------------------------------------
+# S51.5: Algorithm 2 -- randomized single-root computation (paper Section 4.1)
+# ---------------------------------------------------------------------------
+
+@dataclass
+class RandomizedSingleRootResult:
+    """Outcome of :func:`randomized_single_root` (Algorithm 2).
+
+    Attributes
+    ----------
+    found : True iff a rank-one moment matrix (single real toric root) was found.
+    no_real_roots : True iff K_t was infeasible (empty real toric variety).
+    status : solver verdict at the final SDP.
+    root : dict ``{'z1': v1, ..., 'zr': vr}`` for the recovered generator values
+        :math:`z_i = x^{a_i}` (None when not found).
+    generator_values : tuple of the same values in A order.
+    maximal_ideal : generators :math:`x^{a_i} - \\Lambda(x^{a_i})` of the maximal
+        ideal of the recovered point (in the input ambient variables).
+    bwe : backward error eq. (12) at the recovered point.
+    bwe_components : per-polynomial summands of the BWE.
+    t, s, k_rank_one : truncation degree, Algorithm-2 parameter, and the rank-one
+        moment degree k (max{D, rho_A} <= k <= floor(t/2)).
+    ranks : partial rank profile computed at the successful truncation (and at
+        earlier truncations when t was incremented).
+    iterations : number of SDPs solved (t increases by 2 per retry).
+    coefficients : the sampled Gaussian objective vector over R[A]_{2s}.
+    lambda_vec : the final moment vector Lambda over R[A]_t.
+    """
+
+    found: bool = False
+    no_real_roots: bool = False
+    status: str = ""
+    root: Optional[Dict[str, float]] = None
+    generator_values: Optional[Tuple[float, ...]] = None
+    maximal_ideal: List[sp.Expr] = field(default_factory=list)
+    bwe: Optional[float] = None
+    bwe_components: List[float] = field(default_factory=list)
+    t: int = 0
+    s: int = 1
+    k_rank_one: Optional[int] = None
+    ranks: Dict[int, int] = field(default_factory=dict)
+    iterations: int = 0
+    coefficients: Optional[np.ndarray] = None
+    lambda_vec: Optional[np.ndarray] = None
+
+    def __str__(self):
+        if self.no_real_roots:
+            return "RandomizedSingleRootResult: K_%d infeasible -> no real toric root" % self.t
+        if not self.found or self.root is None:
+            return ("RandomizedSingleRootResult: no rank-one point after %d "
+                    "iteration(s) (t up to %d)" % (self.iterations, self.t))
+        return ("RandomizedSingleRootResult: point %s at t=%d, k=%s, BWE %.3e"
+                % (self.root, self.t, self.k_rank_one, self.bwe or 0.0))
+
+
+def _clean_generator_value(value: float, tol: float) -> float:
+    """Clean tiny numerical noise: snap -0.0/0 and near-integer values."""
+    v = float(value)
+    if abs(v) < tol:
+        return 0.0
+    ci = round(v)
+    if abs(v - ci) < max(10.0 * tol, 1e-8) * max(1.0, abs(ci)):
+        return float(ci)
+    return v
+
+
+def _bwe_from_generator_values(values: Tuple[float, ...], A_int, f_system) -> Tuple[float, List[float]]:
+    """Backward error (eq. 12) of the evaluation functional at generator values."""
+    cache: Dict[Tuple[int, ...], float] = {}
+
+    def lam_m(beta: Tuple[int, ...]) -> float:
+        if beta in cache:
+            return cache[beta]
+        rep = _semigroup_decomposition(beta, A_int)
+        if rep is None:
+            raise ValueError("exponent %s not in semigroup <A>" % (beta,))
+        v = 1.0
+        for i, n in enumerate(rep):
+            if n:
+                v *= float(values[i]) ** n
+        cache[beta] = v
+        return v
+
+    comps: List[float] = []
+    for f in f_system:
+        supp = _poly_support_A(f)
+        num = 0.0
+        den = 1.0
+        for beta, c in supp.items():
+            val = lam_m(beta)
+            num += c * val
+            den += abs(c * val)
+        comps.append(abs(num) / den)
+    bwe = sum(comps) / len(comps) if comps else 0.0
+    return bwe, comps
+
+
+def randomized_single_root(f_system: Sequence[sp.Basic],
+                           A: Optional[Sequence[Sequence[int]]] = None,
+                           s: int = 1, t0: Optional[int] = None,
+                           tol: float = 1e-6, max_tries: int = 20,
+                           seed: Optional[int] = None,
+                           solver=None) -> RandomizedSingleRootResult:
+    r"""Algorithm 2: recover one real toric root by a random linear objective.
+
+    Implements Section 4.1 of Baumbach & Bender (arXiv:2609.33313).  For a
+    fixed ``s >= 1`` and truncation ``t = 2 * max{D, rho_A, s}``, sample a
+    Gaussian coefficient vector :math:`c` on :math:`R[A]_{2s}` and minimize
+    :math:`\Lambda(c)` over the spectrahedron :math:`K_t`.  If some
+    :math:`k` with :math:`\max\{D,\rho_A\} \le k \le \lfloor t/2\rfloor`
+    has :math:`\operatorname{rank} M_k(\Lambda) = 1`, the optimizer is the
+    evaluation at a single real toric point and we return the maximal ideal
+    :math:`\langle x^{a_i} - \Lambda(x^{a_i}) : a_i \in A\rangle` (Theorem 4.5).
+    Otherwise ``t`` is increased by 2 and the same objective ``c`` is reused.
+
+    The returned root is a random one: by Theorem 4.5 it terminates w.p. 1 and
+    root :math:`m` is returned with probability equal to the normalized solid
+    angle :math:`\omega_{2s}(m)` of its normal cone (Lemma 4.4).  Use ``seed``
+    for reproducibility.
+
+    Parameters
+    ----------
+    f_system : generators of I in R[A].
+    A : exponent set; if omitted it is inferred from the union of nonzero
+        support exponents over the sorted ambient variables.  Torus caveat:
+        the inferred ``R[A]`` may be strictly smaller than the ambient ring, so
+        returned values are generator values ``z_i = x^{a_i}`` (e.g.
+        ``x**2 - 1`` infers ``A=((2,),)`` with toric point ``z1 = 1``, not
+        ``x = +/-1``).  Pass ``A`` explicitly to control the algebra.
+    s : Algorithm-2 parameter >= 1 (objective is sampled on R[A]_{2s}).
+    t0 : starting truncation; defaults to ``2*max(D, rho_A, s)``.
+    tol : rank/cleaning threshold (paper practice: 1e-3..1e-7).
+    max_tries : maximum number of truncation attempts (t increases by 2).
+    seed : seed for the Gaussian objective (and hence the returned root).
+    solver : SDP backend name passed to ``SparseMomentSDP``.
+
+    Returns
+    -------
+    RandomizedSingleRootResult
+        ``found=True`` with ``root``/``maximal_ideal``/``bwe`` on success;
+        ``no_real_roots=True`` when :math:`K_t` is infeasible.
+    """
+    if int(s) < 1:
+        raise ValueError("s must be >= 1 for Algorithm 2")
+    s = int(s)
+    fs = [sp.sympify(f) for f in f_system]
+
+    if A is None:
+        A_int = _infer_exponent_set(fs)
+    else:
+        A_int = _as_exponents(A)
+
+    D = 0
+    for f in fs:
+        if not f.is_zero:
+            D = max(D, deg_A(f, A_int))
+    rho_A = ToricSetup.from_exponents(A_int).rho_A
+    t = int(t0) if t0 is not None else 2 * max(D, rho_A, s)
+    if t < 2 * max(D, rho_A, s):
+        raise ValueError("t0 must be >= 2*max(D, rho_A, s)")
+
+    # Sample c once on R[A]_{2s}; reuse the same c when t increases.
+    monoms_2s, _, _ = moment_indices(A_int, 2 * s)
+    rng = np.random.default_rng(seed)
+    c_vals = rng.standard_normal(len(monoms_2s))
+    c_by_exp = {e: float(v) for e, v in zip(monoms_2s, c_vals)}
+    coeffs = np.array([c_by_exp[e] for e in monoms_2s], dtype=float)
+
+    # Ambient variable names for maximal-ideal generators (same convention as deg_A).
+    free = sorted(set().union(*[set(f.free_symbols) for f in fs]), key=str) if fs else []
+    names = list(free)
+    m = len(A_int[0])
+    while len(names) < m:
+        names.append(sp.Symbol('v%d' % (len(names) + 1)))
+
+    out = RandomizedSingleRootResult(s=s, t=t, coefficients=coeffs)
+    k_min = max(D, rho_A)
+
+    for it in range(1, max_tries + 1):
+        out.iterations = it
+        out.t = t
+        monoms_t, _, _ = moment_indices(A_int, t)
+        b = np.array([c_by_exp.get(e, 0.0) for e in monoms_t], dtype=float)
+        sdp = SparseMomentSDP(fs, A_int, t, objective=b, solver=solver)
+        res = sdp.solve()
+        out.status = res.status
+        if res.status != 'Optimal' or res.lambda_vec is None:
+            if 'infeas' in str(res.status).lower():
+                # K_t empty -> no real toric solution (Lemma 3.29(i)).
+                out.no_real_roots = True
+                return out
+            raise RuntimeError(
+                "Algorithm 2 SDP failed at t=%d (status=%s); try a different "
+                "solver such as CLARABEL or SCS" % (t, res.status)
+            )
+
+        lam = np.asarray(res.lambda_vec, dtype=np.float64)
+        out.lambda_vec = lam
+        ranks: Dict[int, int] = {}
+        k_found: Optional[int] = None
+        for k in range(k_min, t // 2 + 1):
+            Mk = _moment_matrix_from_vector(lam, sdp.monoms_t, sdp.levels,
+                                            sdp.index, k)
+            rk = _numerical_rank(Mk, tol)
+            ranks[k] = rk
+            if rk == 1:
+                k_found = k
+                break
+        out.ranks = ranks
+        if k_found is None:
+            t += 2                     # paper step: t <- t + 2, same c
+            continue
+
+        raw_vals = tuple(float(lam[sdp.index[a]]) for a in A_int)
+        values = tuple(_clean_generator_value(v, tol) for v in raw_vals)
+        out.found = True
+        out.generator_values = values
+        out.k_rank_one = k_found
+        out.root = {'z%d' % (i + 1): v for i, v in enumerate(values)}
+
+        # Maximal ideal < x^{a_i} - Lambda(x^{a_i}) : a_i in A > (ambient vars).
+        ideal = []
+        for alpha, val in zip(A_int, values):
+            mon = sp.Integer(1)
+            for j, e in enumerate(alpha):
+                if e:
+                    mon *= names[j] ** e
+            val_expr = sp.Integer(int(val)) if float(val).is_integer() else sp.Float(val)
+            ideal.append(sp.expand(mon - val_expr))
+        out.maximal_ideal = ideal
+
+        out.bwe, out.bwe_components = _bwe_from_generator_values(values, A_int, fs)
+        return out
+
+    raise RuntimeError(
+        "Algorithm 2 did not find a rank-one optimum after %d iteration(s) "
+        "(s=%d, t up to %d, last ranks=%s)"
+        % (max_tries, s, t, dict(sorted(out.ranks.items())))
+    )

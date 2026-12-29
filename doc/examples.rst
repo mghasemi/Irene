@@ -107,6 +107,44 @@ and other specialized relaxation techniques:
 * ``examples/Rosenbrock.py``, ``examples/Giunta.py``, ``examples/Parsopoulos.py`` — Classic benchmark problems.
 * ``examples/McCormick.py`` — McCormick relaxation on non-convex objective.
 
+Sparse Moment Method Examples
+=============================
+
+The sparse moment method (Baumbach & Bender, arXiv:2609.33313) computes real
+points of sparse polynomial systems in a semigroup algebra ``R[A]``.
+
+.. code-block:: python
+
+   import sympy as sp
+   from Irene.sparse_moment import solve_sparse_real_roots, randomized_single_root
+
+   x, y = sp.symbols("x y")
+
+   # Explicit A: x^4 - 5x^2 + 4 in R[x^2, x^3]
+   out = solve_sparse_real_roots([x**4 - 5*x**2 + 4], A=[(2, 0), (3, 0)])
+   print(sorted(v["z1"] for v in out.roots))    # [-2.0, -1.0, 1.0, 2.0]
+
+   # A omitted: inferred from the union of nonzero support exponents.
+   out2 = solve_sparse_real_roots([x*y - 1, x - y])
+   print(len(out2.roots))                       # 2 roots in z = (y, x, x*y)
+
+   single = randomized_single_root([x**3 - x], A=[(1,)], s=1, seed=1)
+   print(single.root, single.bwe)               # {'z1': -1.0} 0.0
+
+Torus caveat: when ``A`` is inferred from supports, ``R[A]`` may be smaller
+than the ambient polynomial ring (e.g. ``x**2 - 1`` infers ``A=((2,),)`` and
+returns the toric point ``z1 = x**2 = 1``, not the two ambient roots
+``x = ±1``). Pass ``A`` explicitly when ambient roots are required.
+
+Validation and benchmark commands::
+
+    python examples/verify_article_examples.py
+    python examples/benchmark_sparse_moment.py --quick
+
+The benchmark compares sparse vs dense moment SDP dimensions and solve times
+for families A1/A2/A3 and writes plots to ``/home/mehdi/Code/Python/Plots/``
+(``sparse_moment_sdp_dimensions.png``, ``sparse_moment_solve_times.png``).
+
 Regression Validation
 =====================
 

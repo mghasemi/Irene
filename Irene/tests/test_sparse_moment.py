@@ -11,7 +11,8 @@ from sympy import symbols, expand
 from Irene.sparse_moment import (
     SparseMomentSDP, _moment_matrix_from_vector, solve_algorithm1,
     moment_indices, SparseBorderBasis, recover_all_sparse_roots,
-    solve_sparse_real_roots)
+    solve_sparse_real_roots, RandomizedSingleRootResult,
+    randomized_single_root)
 
 
 class TestToricIdeal:
@@ -759,11 +760,33 @@ class TestSolveSparseRealRoots:
         out = solve_sparse_real_roots([x**2 + 1], A=[(1,)])
         assert len(out.roots) == 0   # no real roots -> empty result
 
-    def test_A_inference_raises_multivar(self):
+    def test_A_inference_multivar_from_support(self):
         import sympy as sp
         x, y = sp.symbols('x y')
-        with pytest.raises(ValueError, match='pass it explicitly'):
-            solve_sparse_real_roots([x*y + 1])   # 2 variables, A=None
+        # inferred A = ((1,1),) -> z1 = x*y; x*y + 1 = 0 => z1 = -1
+        out = solve_sparse_real_roots([x*y + 1])
+        assert len(out.roots) == 1
+        assert abs(out.roots[0]['z1'] + 1.0) < 1e-5
+
+    def test_A_inference_torus_caveat(self):
+        import sympy as sp
+        x = sp.Symbol('x')
+        # Union support exponents = {(2,)}, so R[A] = R[x^2] and x^2 - 1
+        # has the single toric root z1 = 1 (not the two ambient roots ±1).
+        out = solve_sparse_real_roots([x**2 - 1])
+        assert len(out.roots) == 1
+        assert abs(out.roots[0]['z1'] - 1.0) < 1e-5
+
+    def test_A_inference_full_support_multivar(self):
+        import sympy as sp
+        x, y = sp.symbols('x y')
+        # inferred A = ((0,1), (1,0), (1,1)) -> z=(y, x, x*y)
+        out = solve_sparse_real_roots([x*y - 1, x - y])
+        assert len(out.roots) == 2
+        for r in out.roots:
+            assert abs(r['z1'] - r['z2']) < 1e-4   # y == x
+            assert abs(r['z3'] - 1.0) < 1e-4      # x*y == 1
+        assert sorted(round(r['z2'], 4) for r in out.roots) == [-1.0, 1.0]
 
     def test_sparse_r_x2x3_pipeline(self):
         """Full pipeline on R[x^2,x^3] recovers all 4 roots."""
@@ -772,3 +795,80 @@ class TestSolveSparseRealRoots:
         out = solve_sparse_real_roots([sp.expand((x**2-1)*(x**2-4))],
                                       A=[(2, 0), (3, 0)])
         assert len(out.roots) == 4
+
+
+class TestRandomizedSingleRoot:
+    """S51.5: Algorithm 2 -- randomized single-root computation."""
+
+    def test_univariate_x3x_one_root_per_run_all_seeds(self):
+        import sympy as sp
+        x = sp.Symbol('x')
+        h = sp.expand(x * (x - 1) * (x + 1))
+        seen = set()
+        for seed in range(5):
+            out = randomized_single_root([h], A=[(1,)], s=1, seed=seed,
+                                         solver='CLARABEL')
+            assert isinstance(out, RandomizedSingleRootResult)
+            assert out.found and not out.no_real_roots
+            assert out.root is not None and set(out.root) == {'z1'}
+            assert out.t == 6
+            assert out.k_rank_one == 3
+            assert out.bwe is not None and out.bwe <= 1e-4
+            assert len(out.maximal_ideal) == 1
+            seen.add(float(out.root['z1']))
+        # Across the 5 seeds all three real roots appear at least once.
+        assert seen == {-1.0, 0.0, 1.0}
+
+    def test_custom_s_and_seed_reproducibility(self):
+        import sympy as sp
+        x = sp.Symbol('x')
+        h = sp.expand(x * (x - 1) * (x + 1))
+        a = randomized_single_root([h], A=[(1,)], s=1, seed=2,
+                                   solver='CLARABEL')
+        b = randomized_single_root([h], A=[(1,)], s=1, seed=2,
+                                   solver='CLARABEL')
+        assert a.root == b.root
+        assert a.bwe is not None and a.bwe <= 1e-4
+        out_s2 = randomized_single_root([h], A=[(1,)], s=2, seed=1,
+                                        solver='CLARABEL')
+        assert out_s2.found and out_s2.t == 6
+        assert float(out_s2.root['z1']) in (-1.0, 0.0, 1.0)
+        assert out_s2.bwe is not None and out_s2.bwe <= 1e-4
+
+    def test_maximal_ideal_vanishes_at_returned_root(self):
+        import sympy as sp
+        x = sp.Symbol('x')
+        h = sp.expand(x * (x - 1) * (x + 1))
+        out = randomized_single_root([h], A=[(1,)], s=1, seed=1,
+                                     solver='CLARABEL')
+        assert out.root is not None
+        root_val = out.root['z1']
+        for p in out.maximal_ideal:
+            assert abs(float(sp.N(p.subs(x, root_val)))) < 1e-6
+
+    def test_infeasible_no_real_roots(self):
+        import sympy as sp
+        x = sp.Symbol('x')
+        out = randomized_single_root([x**2 + 1], A=[(1,)], s=1, seed=0,
+                                     solver='CLARABEL')
+        assert out.no_real_roots and not out.found
+        assert out.root is None
+        assert 'infeasible' in str(out).lower()
+
+    def test_A_inference_from_support(self):
+        import sympy as sp
+        x, y = sp.symbols('x y')
+        r = randomized_single_root([x*y + 1], seed=0, solver='CLARABEL')
+        assert r.found and r.root == {'z1': -1.0}
+        assert r.maximal_ideal is not None and len(r.maximal_ideal) == 1
+
+    def test_invalid_inputs(self):
+        import sympy as sp
+        x, y = sp.symbols('x y')
+        h = sp.expand(x * (x - 1) * (x + 1))
+        with pytest.raises(ValueError, match='s must be >= 1'):
+            randomized_single_root([h], A=[(1,)], s=0)
+        with pytest.raises(ValueError, match='empty system'):
+            randomized_single_root([])
+        with pytest.raises(ValueError, match='t0 must be'):
+            randomized_single_root([h], A=[(1,)], t0=2)

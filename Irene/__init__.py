@@ -37,4 +37,5 @@ from .sparse_moment import (ToricSetup, toric_ideal, deg_A, moment_indices,
                             test_theorem_327, RankTestResult,
                             solve_algorithm1, Algorithm1Result,
                             SparseBorderBasis, SparseRootsResult,
+                            RandomizedSingleRootResult, randomized_single_root,
                             recover_all_sparse_roots, solve_sparse_real_roots)
