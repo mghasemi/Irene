@@ -41,8 +41,8 @@ root_doc = 'index'
 project = 'Irene'
 copyright = '2016-2026, Mehdi Ghasemi'
 author = 'Mehdi Ghasemi'
-version = '1.5'
-release = '1.5.1'
+version = '1.6'
+release = '1.6.0'
 language = 'en'
 
 exclude_patterns = ['_build', 'Thumbs.db', '.DS_Store']

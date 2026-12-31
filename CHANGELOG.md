@@ -3,7 +3,7 @@
 All notable changes to Irene are documented here.
 Versioning follows [Semantic Versioning](https://semver.org/).
 
-## [Unreleased]
+## [1.6.0] — 2026-12-31
 
 ### Added
 
